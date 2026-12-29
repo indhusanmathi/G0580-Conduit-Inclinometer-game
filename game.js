@@ -9,6 +9,8 @@ const levelSelectPanel = document.getElementById("levelSelectPanel");
 const settingsPanel = document.getElementById("settingsPanel");
 const exitPanel = document.getElementById("exitPanel");
 const pausePanel = document.getElementById("pausePanel");
+const levelCompletePanel = document.getElementById("levelCompletePanel");
+const completeScoreText = document.getElementById("completeScoreText");
 const gameHud = document.getElementById("gameHud");
 
 // HUD Elements
@@ -45,6 +47,14 @@ const LEVEL_TRACKS = {
             { x: 1130, y: 295, radius: 14 },
             { x: 1420, y: 325, radius: 14 }
         ],
+        collectibles: [
+            { x: 300, y: 345, radius: 10, collected: false },
+            { x: 680, y: 300, radius: 10, collected: false },
+            { x: 920, y: 305, radius: 10, collected: false },
+            { x: 1340, y: 310, radius: 10, collected: false },
+            { x: 1680, y: 320, radius: 10, collected: false }
+        ],
+        checkpoint: { x: 1020, y: 340 },
         hints: [
             { x: 180, y: 280, text: "Use A / D or Arrows to Move & Tilt" },
             { x: 560, y: 255, text: "Gentle Slope — Watch Your Balance" },
@@ -52,17 +62,37 @@ const LEVEL_TRACKS = {
         ]
     },
     2: {
-        length: 2500,
+        length: 2600,
         segments: [
-            { type: "straight", x1: 60, y1: 360, x2: 340, y2: 360 },
-            { type: "curve", x1: 340, y1: 360, cx: 520, cy: 460, x2: 700, y2: 320 },
-            { type: "narrow", x1: 700, y1: 320, x2: 940, y2: 320 },
-            { type: "gap", x1: 940, y1: 320, x2: 1060, y2: 320 },
-            { type: "slope", x1: 1060, y1: 320, x2: 1420, y2: 420 },
-            { type: "switchback", points: [{ x: 1420, y: 420 }, { x: 1660, y: 420 }, { x: 1560, y: 300 }, { x: 1860, y: 300 }] },
-            { type: "gap", x1: 1860, y1: 300, x2: 1970, y2: 300 },
-            { type: "straight", x1: 1970, y1: 300, x2: 2420, y2: 300 }
-        ]
+            { type: "straight", x1: 60, y1: 360, x2: 260, y2: 360 },
+            { type: "slope", x1: 260, y1: 360, x2: 580, y2: 210 },
+            { type: "narrow", x1: 580, y1: 210, x2: 860, y2: 210 },
+            { type: "switchback", points: [{ x: 860, y: 210 }, { x: 1120, y: 210 }, { x: 980, y: 340 }, { x: 1260, y: 340 }] },
+            { type: "gap", x1: 1260, y1: 340, x2: 1420, y2: 340 },
+            { type: "slope", x1: 1420, y1: 340, x2: 1740, y2: 450 },
+            { type: "switchback", points: [{ x: 1740, y: 450 }, { x: 1980, y: 450 }, { x: 1880, y: 290 }, { x: 2180, y: 290 }] },
+            { type: "narrow", x1: 2180, y1: 290, x2: 2380, y2: 290 },
+            { type: "straight", x1: 2380, y1: 290, x2: 2520, y2: 290 }
+        ],
+        movingPlatforms: [
+            { x: 1340, y: 340, width: 84, rangeX: 50, rangeY: 0, speed: 2.0, phase: 0, currentX: 1340, currentY: 340 },
+            { x: 2040, y: 370, width: 84, rangeX: 0, rangeY: 55, speed: 2.2, phase: 1.2, currentX: 2040, currentY: 370 }
+        ],
+        obstacles: [
+            { x: 420, y: 265, radius: 15 },
+            { x: 740, y: 175, radius: 15 },
+            { x: 1580, y: 375, radius: 15 },
+            { x: 2280, y: 255, radius: 15 }
+        ],
+        collectibles: [
+            { x: 400, y: 240, radius: 10, collected: false },
+            { x: 720, y: 175, radius: 10, collected: false },
+            { x: 1100, y: 280, radius: 10, collected: false },
+            { x: 1340, y: 300, radius: 10, collected: false },
+            { x: 1880, y: 350, radius: 10, collected: false },
+            { x: 2280, y: 250, radius: 10, collected: false }
+        ],
+        checkpoint: { x: 1420, y: 340 }
     },
     3: {
         length: 2700,
@@ -192,6 +222,12 @@ function startGame(level = 1) {
     player.bobAngularVel = 0;
     cameraX = 0;
 
+    // Reset collectibles for the level
+    const track = LEVEL_TRACKS[currentLevel];
+    if (track && track.collectibles) {
+        track.collectibles.forEach((c) => { c.collected = false; });
+    }
+
     gameState = "playing";
     showOverlay(null);
     gameHud.classList.add("active");
@@ -208,6 +244,15 @@ function resumeGame() {
     if (gameState !== "paused") return;
     gameState = "playing";
     showOverlay(null);
+}
+
+function completeLevel() {
+    gameState = "complete";
+    const track = LEVEL_TRACKS[currentLevel];
+    const totalOrbs = track && track.collectibles ? track.collectibles.length : 0;
+    const collectedOrbs = track && track.collectibles ? track.collectibles.filter((c) => c.collected).length : 0;
+    completeScoreText.textContent = `Score: ${String(Math.floor(hudState.score)).padStart(4, "0")}  |  Orbs: ${collectedOrbs}/${totalOrbs}`;
+    showOverlay(levelCompletePanel);
 }
 
 function returnToMainMenu() {
@@ -245,6 +290,13 @@ document.getElementById("btnPause").addEventListener("click", pauseGame);
 document.getElementById("btnResume").addEventListener("click", resumeGame);
 document.getElementById("btnRestart").addEventListener("click", () => startGame(currentLevel));
 document.getElementById("btnPauseMainMenu").addEventListener("click", returnToMainMenu);
+
+document.getElementById("btnNextLevel").addEventListener("click", () => {
+    const next = currentLevel < 4 ? currentLevel + 1 : 1;
+    startGame(next);
+});
+document.getElementById("btnReplayLevel").addEventListener("click", () => startGame(currentLevel));
+document.getElementById("btnCompleteMainMenu").addEventListener("click", returnToMainMenu);
 
 document.querySelectorAll(".back-btn").forEach((btn) => {
     btn.addEventListener("click", returnToMainMenu);
@@ -416,6 +468,39 @@ function update(deltaTime) {
     cameraX += (targetCamX - cameraX) * Math.min(1, dt * 6);
     hudState.progress = Math.min(100, (player.x / track.length) * 100);
 
+    // Update moving platforms
+    if (track.movingPlatforms) {
+        for (const plat of track.movingPlatforms) {
+            plat.currentX = plat.x + Math.sin(player.pulseTime * plat.speed + plat.phase) * plat.rangeX;
+            plat.currentY = plat.y + Math.sin(player.pulseTime * plat.speed + plat.phase) * plat.rangeY;
+        }
+    }
+
+    // Collectibles
+    if (track.collectibles) {
+        for (const item of track.collectibles) {
+            if (!item.collected && Math.hypot(player.x - item.x, player.y - item.y) < player.radius + item.radius) {
+                item.collected = true;
+                hudState.score += 100;
+            }
+        }
+    }
+
+    // Checkpoint detection
+    if (track.checkpoint && !hudState.checkpointReached && player.x >= track.checkpoint.x) {
+        hudState.checkpointReached = true;
+        hudState.score += 50;
+    }
+
+    // Finish gate detection
+    const lastSeg = track.segments[track.segments.length - 1];
+    const gx = lastSeg.x2 || track.length - 80;
+    const gy = lastSeg.y2 || 350;
+    if (Math.hypot(player.x - gx, player.y - gy) < player.radius + 24) {
+        completeLevel();
+        return;
+    }
+
     // Basic obstacle collision (gentle bounce)
     if (track.obstacles) {
         for (const obs of track.obstacles) {
@@ -456,6 +541,10 @@ function update(deltaTime) {
         player.tiltVel = 0;
         player.vx = 0;
         player.stability = 100;
+        if (hudState.checkpointReached && track.checkpoint) {
+            player.x = track.checkpoint.x;
+            player.y = track.checkpoint.y - 30;
+        }
         if (hudState.lives <= 0) {
             startGame(currentLevel);
             return;
@@ -526,7 +615,59 @@ function drawTrack() {
         ctx.shadowBlur = 0;
     }
 
-    // Goal receiver at end of track
+    // Moving platforms
+    if (track.movingPlatforms) {
+        for (const plat of track.movingPlatforms) {
+            const px = plat.currentX ?? plat.x;
+            const py = plat.currentY ?? plat.y;
+            ctx.strokeStyle = "#a855f7";
+            ctx.lineWidth = 10;
+            ctx.lineCap = "round";
+            ctx.shadowColor = "#a855f7";
+            ctx.shadowBlur = 10;
+            ctx.beginPath();
+            ctx.moveTo(px - plat.width / 2, py);
+            ctx.lineTo(px + plat.width / 2, py);
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+        }
+    }
+
+    // Checkpoint flag
+    if (track.checkpoint) {
+        const cp = track.checkpoint;
+        const saved = hudState.checkpointReached;
+        ctx.strokeStyle = saved ? "#34d399" : "#94a3b8";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(cp.x, cp.y);
+        ctx.lineTo(cp.x, cp.y - 44);
+        ctx.stroke();
+
+        ctx.fillStyle = saved ? "#34d399" : "#64748b";
+        ctx.beginPath();
+        ctx.moveTo(cp.x, cp.y - 44);
+        ctx.lineTo(cp.x + 20, cp.y - 36);
+        ctx.lineTo(cp.x, cp.y - 28);
+        ctx.closePath();
+        ctx.fill();
+    }
+
+    // Collectibles
+    if (track.collectibles) {
+        for (const item of track.collectibles) {
+            if (item.collected) continue;
+            ctx.fillStyle = "#fbbf24";
+            ctx.shadowColor = "#fbbf24";
+            ctx.shadowBlur = 10;
+            ctx.beginPath();
+            ctx.arc(item.x, item.y, item.radius, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+        }
+    }
+
+    // Finish gate at end of track
     const lastSeg = track.segments[track.segments.length - 1];
     const gx = lastSeg.x2 || track.length - 80;
     const gy = lastSeg.y2 || 350;
