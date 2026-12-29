@@ -165,6 +165,14 @@ const player = {
     bobLength: 44
 };
 
+const shadowHazard = {
+    delay: 3.0,
+    trail: [],
+    x: 0,
+    y: 0,
+    visible: false
+};
+
 const settings = {
     sfx: true,
     music: true,
@@ -227,6 +235,9 @@ function startGame(level = 1) {
     player.bobAngle = 0;
     player.bobAngularVel = 0;
     cameraX = 0;
+
+    shadowHazard.trail = [];
+    shadowHazard.visible = false;
 
     // Reset collectibles for the level
     const track = LEVEL_TRACKS[currentLevel];
@@ -525,6 +536,30 @@ function update(deltaTime) {
         hudState.score += 50;
     }
 
+    // Shadow Hazard (Levels 2 and 3): retraces player's path after 3 seconds
+    if (currentLevel === 2 || currentLevel === 3) {
+        shadowHazard.trail.push({ t: player.pulseTime, x: player.x, y: player.y });
+        const targetTime = player.pulseTime - shadowHazard.delay;
+        while (shadowHazard.trail.length > 1 && shadowHazard.trail[1].t <= targetTime) {
+            shadowHazard.trail.shift();
+        }
+        if (shadowHazard.trail.length > 0 && shadowHazard.trail[0].t <= targetTime) {
+            shadowHazard.visible = true;
+            shadowHazard.x = shadowHazard.trail[0].x;
+            shadowHazard.y = shadowHazard.trail[0].y;
+
+            if (player.invulnTime <= 0 && Math.hypot(player.x - shadowHazard.x, player.y - shadowHazard.y) < player.radius * 1.6) {
+                hudState.lives -= 1;
+                player.invulnTime = 1.2;
+                player.vx = -Math.sign(player.vx || 1) * 180;
+                if (hudState.lives <= 0) {
+                    startGame(currentLevel);
+                    return;
+                }
+            }
+        }
+    }
+
     // Finish gate detection
     const lastSeg = track.segments[track.segments.length - 1];
     const gx = lastSeg.x2 || track.length - 80;
@@ -779,6 +814,31 @@ function drawTrack() {
     ctx.restore();
 }
 
+function drawShadow() {
+    if (!shadowHazard.visible || (currentLevel !== 2 && currentLevel !== 3)) return;
+    ctx.save();
+    const grad = ctx.createRadialGradient(
+        shadowHazard.x, shadowHazard.y, 4,
+        shadowHazard.x, shadowHazard.y, player.radius * 1.5
+    );
+    grad.addColorStop(0, "rgba(192, 38, 211, 0.9)");
+    grad.addColorStop(0.6, "rgba(126, 34, 206, 0.45)");
+    grad.addColorStop(1, "rgba(88, 28, 135, 0)");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(shadowHazard.x, shadowHazard.y, player.radius * 1.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#1e1b4b";
+    ctx.strokeStyle = "#e879f9";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(shadowHazard.x, shadowHazard.y, player.radius * 0.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+}
+
 function drawPlayer() {
     const { x, y, radius, pulseTime, bobAngle, bobLength } = player;
     const isWarning = Math.abs(hudState.balanceAngle) > 25;
@@ -913,6 +973,7 @@ function render() {
         ctx.stroke();
         ctx.restore();
 
+        drawShadow();
         drawPlayer();
         ctx.restore();
     }
