@@ -42,6 +42,7 @@ body {
     align-items: center;
     padding: 32px;
     text-align: center;
+    z-index: 20;
 }
 
 .overlay.active {
@@ -207,45 +208,198 @@ body {
     padding: 4px 8px;
 }
 
-/* In-Game HUD */
+/* Professional In-Game HUD */
 .hud {
     position: absolute;
-    top: 12px;
-    left: 16px;
-    right: 16px;
+    inset: 0;
     display: none;
+    flex-direction: column;
     justify-content: space-between;
-    align-items: center;
+    padding: 14px 16px;
     pointer-events: none;
+    z-index: 10;
 }
 
 .hud.active {
     display: flex;
 }
 
-.hud span {
-    font-size: 15px;
-    font-weight: 600;
+.hud-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    background: rgba(15, 23, 42, 0.85);
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 8px 14px;
+    backdrop-filter: blur(4px);
+}
+
+.hud-group {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.hud-stat {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+}
+
+.hud-label {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: #94a3b8;
+}
+
+.hud-value {
+    font-size: 16px;
+    font-weight: 800;
+    color: #f8fafc;
+    font-variant-numeric: tabular-nums;
+}
+
+.hud-value.lives {
+    color: #f87171;
+    letter-spacing: 2px;
+}
+
+.hud-value-sm {
+    font-size: 12px;
+    font-weight: 700;
     color: #38bdf8;
-    background: rgba(15, 23, 42, 0.8);
-    padding: 6px 12px;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Progress Bar */
+.hud-progress-wrap {
+    flex: 1;
+    max-width: 220px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.hud-progress-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.progress-track {
+    width: 100%;
+    height: 8px;
+    background: #0f172a;
+    border: 1px solid #334155;
     border-radius: 4px;
+    overflow: hidden;
+}
+
+.progress-fill {
+    width: 0%;
+    height: 100%;
+    background: linear-gradient(90deg, #0284c7, #38bdf8);
+    transition: width 0.2s ease;
+}
+
+/* Checkpoint Badge */
+.hud-badge {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 4px;
+    background: #1e293b;
+    color: #94a3b8;
     border: 1px solid #334155;
 }
 
+.hud-badge.saved {
+    background: rgba(16, 185, 129, 0.15);
+    color: #34d399;
+    border-color: #10b981;
+}
+
+/* Pause Button */
 .hud-btn {
     pointer-events: auto;
-    padding: 6px 12px;
-    font-size: 13px;
-    font-weight: 600;
+    width: 34px;
+    height: 34px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 12px;
+    font-weight: 700;
     color: #e2e8f0;
     background: #1e293b;
     border: 1px solid #334155;
-    border-radius: 4px;
+    border-radius: 6px;
     cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
 .hud-btn:hover {
     border-color: #38bdf8;
     background: #334155;
+}
+
+/* Balance Meter */
+.hud-bottom {
+    display: flex;
+    justify-content: center;
+}
+
+.balance-meter-wrap {
+    width: 320px;
+    background: rgba(15, 23, 42, 0.85);
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 8px 14px;
+    backdrop-filter: blur(4px);
+}
+
+.balance-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+}
+
+.balance-track {
+    position: relative;
+    width: 100%;
+    height: 10px;
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 5px;
+    overflow: hidden;
+}
+
+.balance-safe-zone {
+    position: absolute;
+    left: 35%;
+    width: 30%;
+    height: 100%;
+    background: rgba(56, 189, 248, 0.18);
+    border-left: 1px dashed rgba(56, 189, 248, 0.5);
+    border-right: 1px dashed rgba(56, 189, 248, 0.5);
+}
+
+.balance-indicator {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 8px;
+    height: 100%;
+    background: #38bdf8;
+    border-radius: 2px;
+    transform: translateX(-50%);
+    box-shadow: 0 0 8px rgba(56, 189, 248, 0.8);
+}
+
+.balance-indicator.warning {
+    background: #f87171;
+    box-shadow: 0 0 8px rgba(248, 113, 113, 0.8);
 }

@@ -33,7 +33,7 @@
                 <ul>
                     <li><strong>A / D</strong> or <strong>Left / Right Arrows</strong>: Adjust inclination angle</li>
                     <li><strong>Space</strong>: Release / Pulse energy flow</li>
-                    <li><strong>R</strong>: Reset current level</li>
+                    <li><strong>P / Esc</strong>: Pause game</li>
                 </ul>
                 <p>Maintain steady inclination to avoid overloading the conduit walls!</p>
             </div>
@@ -97,10 +97,66 @@
             <button class="menu-btn back-btn" data-target="mainMenu">Return to Menu</button>
         </div>
 
+        <!-- Pause Panel -->
+        <div id="pausePanel" class="overlay panel">
+            <h2>Game Paused</h2>
+            <div class="menu-buttons">
+                <button id="btnResume" class="menu-btn primary">Resume</button>
+                <button id="btnRestart" class="menu-btn">Restart Level</button>
+                <button id="btnPauseMainMenu" class="menu-btn danger">Main Menu</button>
+            </div>
+        </div>
+
         <!-- In-Game HUD -->
         <div id="gameHud" class="hud">
-            <span id="hudLevelText">Level 1</span>
-            <button id="btnBackToMenu" class="hud-btn">Main Menu</button>
+            <div class="hud-top">
+                <div class="hud-group">
+                    <div class="hud-stat">
+                        <span class="hud-label">LEVEL</span>
+                        <span id="hudLevelText" class="hud-value">01</span>
+                    </div>
+                    <div class="hud-stat">
+                        <span class="hud-label">SCORE</span>
+                        <span id="hudScore" class="hud-value">0000</span>
+                    </div>
+                    <div class="hud-stat">
+                        <span class="hud-label">LIVES</span>
+                        <span id="hudLives" class="hud-value lives">♥♥♥</span>
+                    </div>
+                </div>
+
+                <div class="hud-progress-wrap">
+                    <div class="hud-progress-header">
+                        <span class="hud-label">PROGRESS</span>
+                        <span id="hudProgressText" class="hud-value-sm">0%</span>
+                    </div>
+                    <div class="progress-track">
+                        <div id="hudProgressFill" class="progress-fill"></div>
+                    </div>
+                </div>
+
+                <div class="hud-group">
+                    <div class="hud-stat checkpoint-stat">
+                        <span class="hud-label">CHECKPOINT</span>
+                        <span id="hudCheckpoint" class="hud-badge">NONE</span>
+                    </div>
+                    <button id="btnPause" class="hud-btn" title="Pause (P)">❚❚</button>
+                </div>
+            </div>
+
+            <!-- Balance Meter -->
+            <div class="hud-bottom">
+                <div class="balance-meter-wrap">
+                    <div class="balance-header">
+                        <span class="hud-label">INCLINATION BALANCE</span>
+                        <span id="balanceAngleText" class="hud-value-sm">0.0°</span>
+                    </div>
+                    <div class="balance-track">
+                        <div class="balance-safe-zone"></div>
+                        <div id="balanceIndicator" class="balance-indicator"></div>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
     <script src="game.js"></script>
