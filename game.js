@@ -30,15 +30,25 @@ let cameraX = 0;
 // Level Tracks: straight, slope, narrow, gap, switchback, curve
 const LEVEL_TRACKS = {
     1: {
-        length: 2200,
+        length: 2000,
         segments: [
-            { type: "straight", x1: 60, y1: 380, x2: 420, y2: 380 },
-            { type: "slope", x1: 420, y1: 380, x2: 720, y2: 310 },
-            { type: "narrow", x1: 720, y1: 310, x2: 960, y2: 310 },
-            { type: "gap", x1: 960, y1: 310, x2: 1060, y2: 310 },
-            { type: "curve", x1: 1060, y1: 310, cx: 1240, cy: 230, x2: 1420, y2: 350 },
-            { type: "switchback", points: [{ x: 1420, y: 350 }, { x: 1620, y: 350 }, { x: 1540, y: 430 }, { x: 1780, y: 430 }] },
-            { type: "straight", x1: 1780, y1: 430, x2: 2140, y2: 430 }
+            { type: "straight", x1: 60, y1: 380, x2: 460, y2: 380 },
+            { type: "slope", x1: 460, y1: 380, x2: 760, y2: 340 },
+            { type: "straight", x1: 760, y1: 340, x2: 1020, y2: 340 },
+            { type: "narrow", x1: 1020, y1: 340, x2: 1240, y2: 340 },
+            { type: "slope", x1: 1240, y1: 340, x2: 1540, y2: 380 },
+            { type: "curve", x1: 1540, y1: 380, cx: 1680, cy: 350, x2: 1820, y2: 380 },
+            { type: "straight", x1: 1820, y1: 380, x2: 1940, y2: 380 }
+        ],
+        obstacles: [
+            { x: 600, y: 315, radius: 14 },
+            { x: 1130, y: 295, radius: 14 },
+            { x: 1420, y: 325, radius: 14 }
+        ],
+        hints: [
+            { x: 180, y: 280, text: "Use A / D or Arrows to Move & Tilt" },
+            { x: 560, y: 255, text: "Gentle Slope — Watch Your Balance" },
+            { x: 1080, y: 245, text: "Press SPACE to Stabilize" }
         ]
     },
     2: {
@@ -406,6 +416,24 @@ function update(deltaTime) {
     cameraX += (targetCamX - cameraX) * Math.min(1, dt * 6);
     hudState.progress = Math.min(100, (player.x / track.length) * 100);
 
+    // Basic obstacle collision (gentle bounce)
+    if (track.obstacles) {
+        for (const obs of track.obstacles) {
+            const dx = player.x - obs.x;
+            const dy = player.y - obs.y;
+            const dist = Math.hypot(dx, dy);
+            const minDist = player.radius + obs.radius;
+            if (dist < minDist && dist > 0) {
+                const nx = dx / dist;
+                const ny = dy / dist;
+                player.x = obs.x + nx * minDist;
+                player.y = obs.y + ny * minDist;
+                player.vx = nx * 120;
+                player.vy = ny * 120;
+            }
+        }
+    }
+
     // 3. Plumb-bob pendulum physics driven by gravity & tilt
     const targetBobAngle = -tiltRad * 0.95;
     const gravityRestore = -22 * Math.sin(player.bobAngle - targetBobAngle);
@@ -509,6 +537,29 @@ function drawTrack() {
     ctx.arc(gx, gy, 24, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
+
+    // Basic obstacles
+    if (track.obstacles) {
+        for (const obs of track.obstacles) {
+            ctx.fillStyle = "rgba(248, 113, 113, 0.25)";
+            ctx.strokeStyle = "#f87171";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(obs.x, obs.y, obs.radius, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+        }
+    }
+
+    // Tutorial hints
+    if (track.hints) {
+        ctx.fillStyle = "rgba(226, 232, 240, 0.75)";
+        ctx.font = "13px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        for (const hint of track.hints) {
+            ctx.fillText(hint.text, hint.x, hint.y);
+        }
+    }
 
     ctx.restore();
 }
