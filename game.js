@@ -372,6 +372,7 @@ function startGame(level = 1) {
     shadowHazard.trail = [];
     shadowHazard.visible = false;
     savedCheckpoint = null;
+    particles.length = 0;
 
     // Reset collectibles for the level
     const track = LEVEL_TRACKS[currentLevel];
@@ -386,8 +387,17 @@ function startGame(level = 1) {
     updateHud();
 }
 
+function clearKeys() {
+    keys.left = false;
+    keys.right = false;
+    keys.up = false;
+    keys.down = false;
+    keys.space = false;
+}
+
 function pauseGame() {
     if (gameState !== "playing") return;
+    clearKeys();
     gameState = "paused";
     showOverlay(pausePanel);
 }
@@ -431,6 +441,7 @@ function completeLevel() {
 }
 
 function returnToMainMenu() {
+    clearKeys();
     gameState = "menu";
     gameHud.classList.remove("active");
     showOverlay(mainMenu);
