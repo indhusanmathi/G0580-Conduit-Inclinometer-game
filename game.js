@@ -25,8 +25,11 @@ const balanceIndicator = document.getElementById("balanceIndicator");
 const balanceAngleText = document.getElementById("balanceAngleText");
 
 // Game State
-let gameState = "menu"; // "menu", "playing", "paused", "howToPlay", "levelSelect", "settings", "exit"
+let gameState = "menu"; // "menu", "playing", "paused", "complete", "howToPlay", "levelSelect", "settings", "exit"
 let currentLevel = 1;
+let unlockedLevel = 1;
+const completedLevels = new Set();
+let levelCompletedFlag = false;
 let lastTime = 0;
 let cameraX = 0;
 
@@ -377,6 +380,7 @@ function startGame(level = 1) {
     shadowHazard.visible = false;
     savedCheckpoint = null;
     particles.length = 0;
+    levelCompletedFlag = false;
 
     // Reset collectibles for the level
     const track = LEVEL_TRACKS[currentLevel];
@@ -435,16 +439,20 @@ function respawnFromFailure() {
 }
 
 function completeLevel() {
+    if (levelCompletedFlag) return;
+    levelCompletedFlag = true;
     gameState = "complete";
-    hudState.progress = 100;
+    completedLevels.add(currentLevel);
+    unlockedLevel = Math.max(unlockedLevel, currentLevel + 1);
+    hudState.progress = Math.max(98, hudState.progress);
     updateHud();
     audioEngine.playSfx("complete");
     spawnParticles(player.x, player.y, "#34d399", 28, 180);
-    completeTitle.textContent = `Level ${currentLevel} Completed!`;
+    completeTitle.textContent = `LEVEL ${currentLevel} COMPLETED!`;
     const track = LEVEL_TRACKS[currentLevel];
     const totalOrbs = track && track.collectibles ? track.collectibles.length : 0;
     const collectedOrbs = track && track.collectibles ? track.collectibles.filter((c) => c.collected).length : 0;
-    completeScoreText.textContent = `Score: ${String(Math.floor(hudState.score)).padStart(4, "0")}  |  Orbs: ${collectedOrbs}/${totalOrbs}`;
+    completeScoreText.textContent = `Status: Completed  |  Score: ${String(Math.floor(hudState.score)).padStart(4, "0")}  |  Orbs: ${collectedOrbs}/${totalOrbs}`;
     showOverlay(levelCompletePanel);
 }
 
@@ -671,6 +679,12 @@ function update(deltaTime) {
     const targetCamX = Math.max(0, Math.min(track.length - canvas.width, player.x - canvas.width * 0.35));
     cameraX += (targetCamX - cameraX) * Math.min(1, dt * 6);
     hudState.progress = Math.min(100, (player.x / track.length) * 100);
+
+    // Trigger level completion immediately at 98% progress or above
+    if (hudState.progress >= 98 && !levelCompletedFlag) {
+        completeLevel();
+        return;
+    }
 
     // Update moving platforms
     if (track.movingPlatforms) {
