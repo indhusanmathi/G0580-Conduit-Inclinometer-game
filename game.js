@@ -437,6 +437,7 @@ function respawnFromFailure() {
 function completeLevel() {
     gameState = "complete";
     audioEngine.playSfx("complete");
+    spawnParticles(player.x, player.y, "#34d399", 28, 180);
     completeTitle.textContent = `Level ${currentLevel} Completed!`;
     const track = LEVEL_TRACKS[currentLevel];
     const totalOrbs = track && track.collectibles ? track.collectibles.length : 0;

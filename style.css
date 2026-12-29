@@ -127,6 +127,22 @@ body {
     letter-spacing: 1px;
 }
 
+#levelCompletePanel.active #completeTitle {
+    color: #34d399;
+    animation: greenSuccessGlow 1.6s ease-in-out infinite alternate;
+}
+
+@keyframes greenSuccessGlow {
+    from {
+        text-shadow: 0 0 10px rgba(52, 211, 153, 0.5), 0 0 20px rgba(16, 185, 129, 0.3);
+        transform: scale(1);
+    }
+    to {
+        text-shadow: 0 0 20px rgba(52, 211, 153, 0.95), 0 0 38px rgba(16, 185, 129, 0.7);
+        transform: scale(1.04);
+    }
+}
+
 .panel-content {
     max-width: 480px;
     background: rgba(30, 41, 59, 0.75);
