@@ -49,11 +49,15 @@ const player = {
     vy: 0,
     radius: 22,
     accel: 1200,
-    maxSpeed: 320,
-    friction: 0.9,
+    maxSpeed: 340,
+    friction: 0.92,
     pulseTime: 0,
     pulseWave: 0,
-    // Plumb-bob pendulum state
+    pulseCooldown: 0,
+    // Inclinometer & Plumb-bob physics
+    tiltAngle: 0,       // -45 to +45 degrees
+    tiltVel: 0,         // deg/s
+    stability: 100,     // 0 to 100%
     bobAngle: 0,
     bobAngularVel: 0,
     bobLength: 44
@@ -113,6 +117,10 @@ function startGame(level = 1) {
     player.y = canvas.height / 2 + 20;
     player.vx = 0;
     player.vy = 0;
+    player.tiltAngle = 0;
+    player.tiltVel = 0;
+    player.stability = 100;
+    player.pulseCooldown = 0;
     player.bobAngle = 0;
     player.bobAngularVel = 0;
 
@@ -195,10 +203,14 @@ document.getElementById("selectSensitivity").addEventListener("change", (e) => {
 });
 
 function triggerPulse() {
-    if (gameState !== "playing") return;
+    if (gameState !== "playing" || player.pulseCooldown > 0) return;
     player.pulseWave = 1;
-    // Stabilize plumb-bob slightly on pulse
-    player.bobAngularVel *= 0.4;
+    player.pulseCooldown = 0.45;
+    // Stability control: dampen tilt & plumb-bob swing, recover stability
+    player.tiltVel *= 0.25;
+    player.tiltAngle *= 0.65;
+    player.bobAngularVel *= 0.3;
+    player.stability = Math.min(100, player.stability + 12);
 }
 
 // Keyboard Controls
@@ -271,18 +283,39 @@ function update(deltaTime) {
     if (player.pulseWave > 0) {
         player.pulseWave = Math.max(0, player.pulseWave - dt * 2.5);
     }
+    if (player.pulseCooldown > 0) {
+        player.pulseCooldown = Math.max(0, player.pulseCooldown - dt);
+    }
 
     const sensMultiplier = settings.sensitivity === "high" ? 1.35 : settings.sensitivity === "low" ? 0.7 : 1.0;
-    const accel = player.accel * sensMultiplier;
 
-    let ax = 0;
+    // 1. Tilt & Arcade Inclinometer Physics
+    const tiltAccel = 110 * sensMultiplier;
+    let tiltInput = 0;
+    if (keys.left) tiltInput -= 1;
+    if (keys.right) tiltInput += 1;
+
+    // Subtle arcade instability scaled by level
+    const drift = Math.sin(player.pulseTime * 1.7) * (6 + currentLevel * 2);
+    player.tiltVel += (tiltInput * tiltAccel + drift) * dt;
+    // Natural restoring torque toward center when no input
+    if (tiltInput === 0) {
+        player.tiltVel += (-player.tiltAngle * 1.8) * dt;
+    }
+    player.tiltVel *= Math.pow(0.9, dt * 60);
+    player.tiltAngle += player.tiltVel * dt;
+    player.tiltAngle = Math.max(-45, Math.min(45, player.tiltAngle));
+
+    // 2. Gravity & Arcade Movement along the inclined conduit
+    const tiltRad = (player.tiltAngle * Math.PI) / 180;
+    const gravityForce = 680 * Math.sin(tiltRad);
+    const inputForce = tiltInput * player.accel * 0.45 * sensMultiplier;
+
     let ay = 0;
-    if (keys.left) ax -= accel;
-    if (keys.right) ax += accel;
-    if (keys.up) ay -= accel;
-    if (keys.down) ay += accel;
+    if (keys.up) ay -= player.accel * 0.7;
+    if (keys.down) ay += player.accel * 0.7;
 
-    player.vx += ax * dt;
+    player.vx += (gravityForce + inputForce) * dt;
     player.vy += ay * dt;
 
     // Smooth damping
@@ -300,25 +333,44 @@ function update(deltaTime) {
     player.x += player.vx * dt;
     player.y += player.vy * dt;
 
-    // Keep player within canvas bounds (accounting for HUD & plumb-bob)
+    // Keep player within canvas bounds
     const marginX = player.radius + 16;
     const minY = 90 + player.radius;
     const maxY = canvas.height - 95 - player.bobLength;
-    if (player.x < marginX) { player.x = marginX; player.vx = 0; }
-    if (player.x > canvas.width - marginX) { player.x = canvas.width - marginX; player.vx = 0; }
+    if (player.x < marginX) { player.x = marginX; player.vx *= -0.3; }
+    if (player.x > canvas.width - marginX) { player.x = canvas.width - marginX; player.vx *= -0.3; }
     if (player.y < minY) { player.y = minY; player.vy = 0; }
     if (player.y > maxY) { player.y = maxY; player.vy = 0; }
 
-    // Plumb-bob pendulum physics driven by horizontal acceleration & gravity
-    const gravityRestore = -18 * Math.sin(player.bobAngle);
-    const inertialDrive = -(ax / 1200) * 10 * Math.cos(player.bobAngle);
-    player.bobAngularVel += (gravityRestore + inertialDrive) * dt;
-    player.bobAngularVel *= Math.pow(0.94, dt * 60);
+    // 3. Plumb-bob pendulum physics driven by gravity & tilt
+    const targetBobAngle = -tiltRad * 0.95;
+    const gravityRestore = -22 * Math.sin(player.bobAngle - targetBobAngle);
+    player.bobAngularVel += gravityRestore * dt;
+    player.bobAngularVel *= Math.pow(0.92, dt * 60);
     player.bobAngle += player.bobAngularVel * dt;
     player.bobAngle = Math.max(-0.85, Math.min(0.85, player.bobAngle));
 
-    // Sync HUD balance angle (-45 to +45 deg)
-    hudState.balanceAngle = (player.bobAngle / 0.85) * 45;
+    // 4. Tilt Detection & Stability Control
+    const absTilt = Math.abs(player.tiltAngle);
+    if (absTilt > 25) {
+        player.stability = Math.max(0, player.stability - (absTilt - 25) * 1.4 * dt);
+    } else {
+        player.stability = Math.min(100, player.stability + 12 * dt);
+    }
+
+    if (absTilt >= 43 || player.stability <= 0) {
+        hudState.lives -= 1;
+        player.tiltAngle = 0;
+        player.tiltVel = 0;
+        player.vx = 0;
+        player.stability = 100;
+        if (hudState.lives <= 0) {
+            startGame(currentLevel);
+            return;
+        }
+    }
+
+    hudState.balanceAngle = player.tiltAngle;
     updateHud();
 }
 
@@ -439,6 +491,18 @@ function render() {
     }
 
     if (gameState === "playing" || gameState === "paused") {
+        // Draw tilted inclinometer conduit rail beneath the player
+        ctx.save();
+        ctx.translate(player.x, player.y + player.radius + 4);
+        ctx.rotate((player.tiltAngle * Math.PI) / 180);
+        ctx.strokeStyle = Math.abs(player.tiltAngle) > 25 ? "rgba(248, 113, 113, 0.55)" : "rgba(56, 189, 248, 0.45)";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(-70, 0);
+        ctx.lineTo(70, 0);
+        ctx.stroke();
+        ctx.restore();
+
         drawPlayer();
     }
 }
