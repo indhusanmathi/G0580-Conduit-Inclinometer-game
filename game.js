@@ -10,6 +10,7 @@ const settingsPanel = document.getElementById("settingsPanel");
 const exitPanel = document.getElementById("exitPanel");
 const pausePanel = document.getElementById("pausePanel");
 const levelCompletePanel = document.getElementById("levelCompletePanel");
+const completeTitle = document.getElementById("completeTitle");
 const completeScoreText = document.getElementById("completeScoreText");
 const gameHud = document.getElementById("gameHud");
 
@@ -436,6 +437,7 @@ function respawnFromFailure() {
 function completeLevel() {
     gameState = "complete";
     audioEngine.playSfx("complete");
+    completeTitle.textContent = `Level ${currentLevel} Completed!`;
     const track = LEVEL_TRACKS[currentLevel];
     const totalOrbs = track && track.collectibles ? track.collectibles.length : 0;
     const collectedOrbs = track && track.collectibles ? track.collectibles.filter((c) => c.collected).length : 0;
