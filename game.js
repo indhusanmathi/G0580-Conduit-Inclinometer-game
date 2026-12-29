@@ -36,7 +36,25 @@ const hudState = {
 
 const keys = {
     left: false,
-    right: false
+    right: false,
+    up: false,
+    down: false
+};
+
+const player = {
+    x: 400,
+    y: 340,
+    vx: 0,
+    vy: 0,
+    radius: 22,
+    accel: 1200,
+    maxSpeed: 320,
+    friction: 0.9,
+    pulseTime: 0,
+    // Plumb-bob pendulum state
+    bobAngle: 0,
+    bobAngularVel: 0,
+    bobLength: 44
 };
 
 const settings = {
@@ -88,6 +106,13 @@ function startGame(level = 1) {
     hudState.progress = 0;
     hudState.checkpointReached = false;
     hudState.balanceAngle = 0;
+
+    player.x = canvas.width / 2;
+    player.y = canvas.height / 2 + 20;
+    player.vx = 0;
+    player.vy = 0;
+    player.bobAngle = 0;
+    player.bobAngularVel = 0;
 
     gameState = "playing";
     showOverlay(null);
@@ -171,6 +196,8 @@ document.getElementById("selectSensitivity").addEventListener("change", (e) => {
 window.addEventListener("keydown", (e) => {
     if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") keys.left = true;
     if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") keys.right = true;
+    if (e.key === "ArrowUp" || e.key === "w" || e.key === "W") keys.up = true;
+    if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") keys.down = true;
     if (e.key === "p" || e.key === "P" || e.key === "Escape") {
         if (gameState === "playing") pauseGame();
         else if (gameState === "paused") resumeGame();
@@ -180,6 +207,8 @@ window.addEventListener("keydown", (e) => {
 window.addEventListener("keyup", (e) => {
     if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") keys.left = false;
     if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") keys.right = false;
+    if (e.key === "ArrowUp" || e.key === "w" || e.key === "W") keys.up = false;
+    if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") keys.down = false;
 });
 
 function init() {
@@ -189,11 +218,139 @@ function init() {
 function update(deltaTime) {
     if (gameState !== "playing") return;
 
-    const tiltSpeed = settings.sensitivity === "high" ? 60 : settings.sensitivity === "low" ? 25 : 40;
-    if (keys.left) hudState.balanceAngle = Math.max(-45, hudState.balanceAngle - tiltSpeed * deltaTime);
-    if (keys.right) hudState.balanceAngle = Math.min(45, hudState.balanceAngle + tiltSpeed * deltaTime);
+    const dt = Math.min(deltaTime, 0.05);
+    player.pulseTime += dt;
 
+    const sensMultiplier = settings.sensitivity === "high" ? 1.35 : settings.sensitivity === "low" ? 0.7 : 1.0;
+    const accel = player.accel * sensMultiplier;
+
+    let ax = 0;
+    let ay = 0;
+    if (keys.left) ax -= accel;
+    if (keys.right) ax += accel;
+    if (keys.up) ay -= accel;
+    if (keys.down) ay += accel;
+
+    player.vx += ax * dt;
+    player.vy += ay * dt;
+
+    // Smooth damping
+    const damping = Math.pow(player.friction, dt * 60);
+    player.vx *= damping;
+    player.vy *= damping;
+
+    // Clamp max speed
+    const speed = Math.hypot(player.vx, player.vy);
+    if (speed > player.maxSpeed) {
+        player.vx = (player.vx / speed) * player.maxSpeed;
+        player.vy = (player.vy / speed) * player.maxSpeed;
+    }
+
+    player.x += player.vx * dt;
+    player.y += player.vy * dt;
+
+    // Keep player within canvas bounds (accounting for HUD & plumb-bob)
+    const marginX = player.radius + 16;
+    const minY = 90 + player.radius;
+    const maxY = canvas.height - 95 - player.bobLength;
+    if (player.x < marginX) { player.x = marginX; player.vx = 0; }
+    if (player.x > canvas.width - marginX) { player.x = canvas.width - marginX; player.vx = 0; }
+    if (player.y < minY) { player.y = minY; player.vy = 0; }
+    if (player.y > maxY) { player.y = maxY; player.vy = 0; }
+
+    // Plumb-bob pendulum physics driven by horizontal acceleration & gravity
+    const gravityRestore = -18 * Math.sin(player.bobAngle);
+    const inertialDrive = -(ax / 1200) * 10 * Math.cos(player.bobAngle);
+    player.bobAngularVel += (gravityRestore + inertialDrive) * dt;
+    player.bobAngularVel *= Math.pow(0.94, dt * 60);
+    player.bobAngle += player.bobAngularVel * dt;
+    player.bobAngle = Math.max(-0.85, Math.min(0.85, player.bobAngle));
+
+    // Sync HUD balance angle (-45 to +45 deg)
+    hudState.balanceAngle = (player.bobAngle / 0.85) * 45;
     updateHud();
+}
+
+function drawPlayer() {
+    const { x, y, radius, pulseTime, bobAngle, bobLength } = player;
+    const isWarning = Math.abs(hudState.balanceAngle) > 25;
+    const primaryColor = isWarning ? "#f87171" : "#38bdf8";
+    const coreColor = isWarning ? "#fecaca" : "#e0f2fe";
+
+    // Plumb-bob pivot at bottom of plasma ball
+    const pivotX = x;
+    const pivotY = y + radius - 2;
+    const bobX = pivotX + Math.sin(bobAngle) * bobLength;
+    const bobY = pivotY + Math.cos(bobAngle) * bobLength;
+
+    // Subtle inclinometer arc behind plumb-bob
+    ctx.save();
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.25)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(pivotX, pivotY, bobLength * 0.72, Math.PI * 0.25, Math.PI * 0.75);
+    ctx.stroke();
+
+    // Plumb-bob string
+    ctx.strokeStyle = "#cbd5e1";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(pivotX, pivotY);
+    ctx.lineTo(bobX, bobY);
+    ctx.stroke();
+
+    // Plumb-bob weight (brass/cyan diamond-cone)
+    ctx.translate(bobX, bobY);
+    ctx.rotate(-bobAngle);
+    ctx.fillStyle = primaryColor;
+    ctx.shadowColor = primaryColor;
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.moveTo(0, 9);
+    ctx.lineTo(-6, -4);
+    ctx.lineTo(6, -4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // Outer plasma glow
+    ctx.save();
+    const pulse = 1 + Math.sin(pulseTime * 5) * 0.08;
+    const glowGrad = ctx.createRadialGradient(x, y, radius * 0.2, x, y, radius * 1.9 * pulse);
+    glowGrad.addColorStop(0, isWarning ? "rgba(248, 113, 113, 0.85)" : "rgba(56, 189, 248, 0.85)");
+    glowGrad.addColorStop(0.5, isWarning ? "rgba(239, 68, 68, 0.28)" : "rgba(14, 165, 233, 0.28)");
+    glowGrad.addColorStop(1, "rgba(14, 165, 233, 0)");
+
+    ctx.fillStyle = glowGrad;
+    ctx.beginPath();
+    ctx.arc(x, y, radius * 1.9 * pulse, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Plasma sphere body
+    ctx.shadowColor = primaryColor;
+    ctx.shadowBlur = 18;
+    ctx.fillStyle = primaryColor;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Bright inner core
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = coreColor;
+    ctx.beginPath();
+    ctx.arc(x, y, radius * 0.48 * pulse, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Animated orbiting plasma arcs
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 1.5;
+    for (let i = 0; i < 2; i++) {
+        const startAngle = pulseTime * (2.5 + i) + i * Math.PI;
+        ctx.beginPath();
+        ctx.arc(x, y, radius * 0.75, startAngle, startAngle + Math.PI * 0.55);
+        ctx.stroke();
+    }
+    ctx.restore();
 }
 
 function render() {
@@ -221,10 +378,7 @@ function render() {
     }
 
     if (gameState === "playing" || gameState === "paused") {
-        ctx.fillStyle = "#e2e8f0";
-        ctx.font = "20px system-ui, sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText(`Level ${currentLevel} — Use A/D or Arrows to test Balance Meter`, canvas.width / 2, canvas.height / 2);
+        drawPlayer();
     }
 }
 
