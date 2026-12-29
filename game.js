@@ -210,6 +210,102 @@ const shadowHazard = {
 
 let savedCheckpoint = null;
 
+// Web Audio API Synthesizer for Original SFX & Background Music
+const audioEngine = {
+    ctx: null,
+    musicTimer: null,
+    step: 0,
+    init() {
+        if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === "suspended") {
+            this.ctx.resume();
+        }
+    },
+    playTone(freq, duration, type = "sine", volume = 0.12, slideTo = null) {
+        if (!settings.sfx || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+        gain.gain.setValueAtTime(volume, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+    },
+    playSfx(name) {
+        this.init();
+        if (!settings.sfx) return;
+        if (name === "pulse") this.playTone(320, 0.18, "triangle", 0.12, 640);
+        else if (name === "collect") {
+            this.playTone(587, 0.12, "sine", 0.12);
+            setTimeout(() => this.playTone(880, 0.16, "sine", 0.12), 60);
+        } else if (name === "checkpoint") {
+            this.playTone(440, 0.14, "triangle", 0.12);
+            setTimeout(() => this.playTone(660, 0.22, "triangle", 0.12), 80);
+        } else if (name === "hit") {
+            this.playTone(150, 0.25, "sawtooth", 0.14, 60);
+        } else if (name === "complete") {
+            [523, 659, 784, 1046].forEach((f, i) => {
+                setTimeout(() => this.playTone(f, 0.22, "triangle", 0.12), i * 90);
+            });
+        }
+    },
+    startMusic() {
+        this.init();
+        if (this.musicTimer || !settings.music) return;
+        const notes = [110, 130.8, 146.8, 130.8, 98, 110, 130.8, 164.8];
+        this.musicTimer = setInterval(() => {
+            if (!settings.music || !this.ctx || gameState !== "playing") return;
+            const freq = notes[this.step % notes.length];
+            this.step++;
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(freq, now);
+            gain.gain.setValueAtTime(0.04, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.35);
+        }, 420);
+    },
+    stopMusic() {
+        if (this.musicTimer) {
+            clearInterval(this.musicTimer);
+            this.musicTimer = null;
+        }
+    }
+};
+
+// Particle System
+const particles = [];
+
+function spawnParticles(x, y, color, count = 10, speed = 120) {
+    for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const mag = (0.3 + Math.random() * 0.7) * speed;
+        particles.push({
+            x,
+            y,
+            vx: Math.cos(angle) * mag,
+            vy: Math.sin(angle) * mag,
+            life: 0.4 + Math.random() * 0.35,
+            maxLife: 0.75,
+            size: 2 + Math.random() * 3,
+            color
+        });
+    }
+}
+
 const settings = {
     sfx: true,
     music: true,
@@ -286,6 +382,7 @@ function startGame(level = 1) {
     gameState = "playing";
     showOverlay(null);
     gameHud.classList.add("active");
+    audioEngine.startMusic();
     updateHud();
 }
 
@@ -325,6 +422,7 @@ function respawnFromFailure() {
 
 function completeLevel() {
     gameState = "complete";
+    audioEngine.playSfx("complete");
     const track = LEVEL_TRACKS[currentLevel];
     const totalOrbs = track && track.collectibles ? track.collectibles.length : 0;
     const collectedOrbs = track && track.collectibles ? track.collectibles.filter((c) => c.collected).length : 0;
@@ -393,6 +491,11 @@ document.getElementById("toggleSfx").addEventListener("change", (e) => {
 
 document.getElementById("toggleMusic").addEventListener("change", (e) => {
     settings.music = e.target.checked;
+    if (settings.music) {
+        audioEngine.startMusic();
+    } else {
+        audioEngine.stopMusic();
+    }
 });
 
 document.getElementById("selectSensitivity").addEventListener("change", (e) => {
@@ -403,6 +506,8 @@ function triggerPulse() {
     if (gameState !== "playing" || player.pulseCooldown > 0) return;
     player.pulseWave = 1;
     player.pulseCooldown = 0.45;
+    audioEngine.playSfx("pulse");
+    spawnParticles(player.x, player.y, "#38bdf8", 12, 140);
     // Stability control: dampen tilt & plumb-bob swing, recover stability
     player.tiltVel *= 0.25;
     player.tiltAngle *= 0.65;
@@ -593,12 +698,28 @@ function update(deltaTime) {
         }
     }
 
+    // Update particles
+    for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= dt;
+        if (p.life <= 0) particles.splice(i, 1);
+    }
+
+    // Subtle plasma trail when moving
+    if (speed > 60 && Math.random() < 0.35) {
+        spawnParticles(player.x, player.y, "#38bdf8", 1, 40);
+    }
+
     // Collectibles
     if (track.collectibles) {
         for (const item of track.collectibles) {
             if (!item.collected && Math.hypot(player.x - item.x, player.y - item.y) < player.radius + item.radius) {
                 item.collected = true;
                 hudState.score += 100;
+                audioEngine.playSfx("collect");
+                spawnParticles(item.x, item.y, "#fbbf24", 12, 130);
             }
         }
     }
@@ -607,6 +728,8 @@ function update(deltaTime) {
     if (track.checkpoint && !hudState.checkpointReached && player.x >= track.checkpoint.x) {
         hudState.checkpointReached = true;
         hudState.score += 50;
+        audioEngine.playSfx("checkpoint");
+        spawnParticles(track.checkpoint.x, track.checkpoint.y - 20, "#34d399", 16, 150);
         savedCheckpoint = {
             x: track.checkpoint.x,
             y: track.checkpoint.y - 30,
@@ -692,6 +815,8 @@ function update(deltaTime) {
 
     if (absTilt >= 43 || player.stability <= 0) {
         hudState.lives -= 1;
+        audioEngine.playSfx("hit");
+        spawnParticles(player.x, player.y, "#f87171", 16, 160);
         respawnFromFailure();
         if (!savedCheckpoint && hudState.lives <= 0) return;
     }
@@ -1088,6 +1213,17 @@ function render() {
 
         drawShadow();
         drawPlayer();
+
+        // Draw particles
+        for (const p of particles) {
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+            ctx.fillStyle = p.color;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
         ctx.restore();
     }
 }
