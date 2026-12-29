@@ -38,7 +38,8 @@ const keys = {
     left: false,
     right: false,
     up: false,
-    down: false
+    down: false,
+    space: false
 };
 
 const player = {
@@ -51,6 +52,7 @@ const player = {
     maxSpeed: 320,
     friction: 0.9,
     pulseTime: 0,
+    pulseWave: 0,
     // Plumb-bob pendulum state
     bobAngle: 0,
     bobAngularVel: 0,
@@ -192,12 +194,26 @@ document.getElementById("selectSensitivity").addEventListener("change", (e) => {
     settings.sensitivity = e.target.value;
 });
 
+function triggerPulse() {
+    if (gameState !== "playing") return;
+    player.pulseWave = 1;
+    // Stabilize plumb-bob slightly on pulse
+    player.bobAngularVel *= 0.4;
+}
+
 // Keyboard Controls
 window.addEventListener("keydown", (e) => {
     if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") keys.left = true;
     if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") keys.right = true;
     if (e.key === "ArrowUp" || e.key === "w" || e.key === "W") keys.up = true;
     if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") keys.down = true;
+    if (e.code === "Space" || e.key === " ") {
+        e.preventDefault();
+        if (!keys.space) {
+            keys.space = true;
+            triggerPulse();
+        }
+    }
     if (e.key === "p" || e.key === "P" || e.key === "Escape") {
         if (gameState === "playing") pauseGame();
         else if (gameState === "paused") resumeGame();
@@ -209,7 +225,39 @@ window.addEventListener("keyup", (e) => {
     if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") keys.right = false;
     if (e.key === "ArrowUp" || e.key === "w" || e.key === "W") keys.up = false;
     if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") keys.down = false;
+    if (e.code === "Space" || e.key === " ") keys.space = false;
 });
+
+// Responsive Mobile Touch Controls
+function bindTouchHold(el, keyName) {
+    const start = (e) => {
+        e.preventDefault();
+        keys[keyName] = true;
+        el.classList.add("pressed");
+    };
+    const end = (e) => {
+        e.preventDefault();
+        keys[keyName] = false;
+        el.classList.remove("pressed");
+    };
+    el.addEventListener("pointerdown", start);
+    el.addEventListener("pointerup", end);
+    el.addEventListener("pointerleave", end);
+    el.addEventListener("pointercancel", end);
+}
+
+bindTouchHold(document.getElementById("touchLeft"), "left");
+bindTouchHold(document.getElementById("touchRight"), "right");
+
+const touchPulseBtn = document.getElementById("touchPulse");
+touchPulseBtn.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    touchPulseBtn.classList.add("pressed");
+    triggerPulse();
+});
+touchPulseBtn.addEventListener("pointerup", () => touchPulseBtn.classList.remove("pressed"));
+touchPulseBtn.addEventListener("pointerleave", () => touchPulseBtn.classList.remove("pressed"));
+touchPulseBtn.addEventListener("pointercancel", () => touchPulseBtn.classList.remove("pressed"));
 
 function init() {
     requestAnimationFrame(gameLoop);
@@ -220,6 +268,9 @@ function update(deltaTime) {
 
     const dt = Math.min(deltaTime, 0.05);
     player.pulseTime += dt;
+    if (player.pulseWave > 0) {
+        player.pulseWave = Math.max(0, player.pulseWave - dt * 2.5);
+    }
 
     const sensMultiplier = settings.sensitivity === "high" ? 1.35 : settings.sensitivity === "low" ? 0.7 : 1.0;
     const accel = player.accel * sensMultiplier;
@@ -348,6 +399,16 @@ function drawPlayer() {
         const startAngle = pulseTime * (2.5 + i) + i * Math.PI;
         ctx.beginPath();
         ctx.arc(x, y, radius * 0.75, startAngle, startAngle + Math.PI * 0.55);
+        ctx.stroke();
+    }
+
+    // Spacebar / Touch Pulse Wave
+    if (player.pulseWave > 0) {
+        const waveRadius = radius + (1 - player.pulseWave) * 45;
+        ctx.strokeStyle = `rgba(56, 189, 248, ${player.pulseWave})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(x, y, waveRadius, 0, Math.PI * 2);
         ctx.stroke();
     }
     ctx.restore();
