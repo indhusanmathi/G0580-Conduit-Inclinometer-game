@@ -436,6 +436,8 @@ function respawnFromFailure() {
 
 function completeLevel() {
     gameState = "complete";
+    hudState.progress = 100;
+    updateHud();
     audioEngine.playSfx("complete");
     spawnParticles(player.x, player.y, "#34d399", 28, 180);
     completeTitle.textContent = `Level ${currentLevel} Completed!`;
