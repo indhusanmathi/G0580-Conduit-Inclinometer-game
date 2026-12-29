@@ -99,17 +99,47 @@ const LEVEL_TRACKS = {
         checkpoint: { x: 1420, y: 340 }
     },
     3: {
-        length: 2700,
+        length: 2800,
         segments: [
-            { type: "straight", x1: 60, y1: 340, x2: 300, y2: 340 },
-            { type: "slope", x1: 300, y1: 340, x2: 660, y2: 230 },
-            { type: "narrow", x1: 660, y1: 230, x2: 920, y2: 230 },
-            { type: "curve", x1: 920, y1: 230, cx: 1120, cy: 380, x2: 1320, y2: 340 },
-            { type: "gap", x1: 1320, y1: 340, x2: 1450, y2: 340 },
-            { type: "switchback", points: [{ x: 1450, y: 340 }, { x: 1700, y: 340 }, { x: 1600, y: 440 }, { x: 1920, y: 440 }] },
-            { type: "slope", x1: 1920, y1: 440, x2: 2260, y2: 320 },
-            { type: "straight", x1: 2260, y1: 320, x2: 2620, y2: 320 }
-        ]
+            // Entry
+            { type: "straight", x1: 60, y1: 340, x2: 320, y2: 340 },
+            // Split-lane: Upper Conduit (high, narrow, fast)
+            { type: "slope", x1: 320, y1: 340, x2: 560, y2: 220 },
+            { type: "narrow", x1: 560, y1: 220, x2: 1120, y2: 220 },
+            { type: "curve", x1: 1120, y1: 220, cx: 1420, cy: 170, x2: 1720, y2: 240 },
+            { type: "slope", x1: 1720, y1: 240, x2: 1960, y2: 340 },
+            // Split-lane: Lower Conduit (low, steep, moving platform)
+            { type: "slope", x1: 320, y1: 340, x2: 560, y2: 450 },
+            { type: "straight", x1: 560, y1: 450, x2: 960, y2: 450 },
+            { type: "gap", x1: 960, y1: 450, x2: 1180, y2: 450 },
+            { type: "straight", x1: 1180, y1: 450, x2: 1720, y2: 450 },
+            { type: "slope", x1: 1720, y1: 450, x2: 1960, y2: 340 },
+            // Rejoined final gauntlet
+            { type: "switchback", points: [{ x: 1960, y: 340 }, { x: 2220, y: 340 }, { x: 2120, y: 420 }, { x: 2420, y: 420 }] },
+            { type: "narrow", x1: 2420, y1: 420, x2: 2620, y2: 340 },
+            { type: "straight", x1: 2620, y1: 340, x2: 2720, y2: 340 }
+        ],
+        movingPlatforms: [
+            { x: 1070, y: 450, width: 90, rangeX: 65, rangeY: 0, speed: 2.1, phase: 0, currentX: 1070, currentY: 450 }
+        ],
+        voltageSurges: [
+            { x: 840, y1: 170, y2: 270, cycle: 3.4, phase: 0.4, state: "safe" },
+            { x: 1460, y1: 390, y2: 490, cycle: 3.4, phase: 1.8, state: "safe" }
+        ],
+        obstacles: [
+            { x: 1320, y: 195, radius: 14 },
+            { x: 760, y: 415, radius: 15 },
+            { x: 2260, y: 385, radius: 15 }
+        ],
+        collectibles: [
+            { x: 700, y: 185, radius: 10, collected: false },
+            { x: 1420, y: 165, radius: 10, collected: false },
+            { x: 760, y: 415, radius: 10, collected: false },
+            { x: 1070, y: 410, radius: 10, collected: false },
+            { x: 1580, y: 415, radius: 10, collected: false },
+            { x: 2520, y: 340, radius: 10, collected: false }
+        ],
+        checkpoint: { x: 1960, y: 340 }
     },
     4: {
         length: 3000,
@@ -123,7 +153,8 @@ const LEVEL_TRACKS = {
             { type: "gap", x1: 2040, y1: 410, x2: 2170, y2: 410 },
             { type: "curve", x1: 2170, y1: 410, cx: 2390, cy: 310, x2: 2610, y2: 350 },
             { type: "straight", x1: 2610, y1: 350, x2: 2920, y2: 350 }
-        ]
+        ],
+        checkpoint: { x: 1640, y: 240 }
     }
 };
 
@@ -172,6 +203,8 @@ const shadowHazard = {
     y: 0,
     visible: false
 };
+
+let savedCheckpoint = null;
 
 const settings = {
     sfx: true,
@@ -238,6 +271,7 @@ function startGame(level = 1) {
 
     shadowHazard.trail = [];
     shadowHazard.visible = false;
+    savedCheckpoint = null;
 
     // Reset collectibles for the level
     const track = LEVEL_TRACKS[currentLevel];
@@ -261,6 +295,28 @@ function resumeGame() {
     if (gameState !== "paused") return;
     gameState = "playing";
     showOverlay(null);
+}
+
+function respawnFromFailure() {
+    player.tiltAngle = 0;
+    player.tiltVel = 0;
+    player.vx = 0;
+    player.vy = 0;
+    player.stability = 100;
+    player.invulnTime = 1.2;
+    shadowHazard.trail = [];
+    shadowHazard.visible = false;
+
+    if (savedCheckpoint) {
+        player.x = savedCheckpoint.x;
+        player.y = savedCheckpoint.y;
+        if (hudState.lives <= 0) {
+            hudState.lives = 3;
+            hudState.score = savedCheckpoint.score;
+        }
+    } else if (hudState.lives <= 0) {
+        startGame(currentLevel);
+    }
 }
 
 function completeLevel() {
@@ -509,12 +565,12 @@ function update(deltaTime) {
                     player.y >= surge.y1 - player.radius &&
                     player.y <= surge.y2 + player.radius) {
                     hudState.lives -= 1;
-                    player.invulnTime = 1.2;
                     player.vx = -Math.sign(player.vx || 1) * 180;
                     if (hudState.lives <= 0) {
-                        startGame(currentLevel);
+                        respawnFromFailure();
                         return;
                     }
+                    player.invulnTime = 1.2;
                 }
             }
         }
@@ -534,6 +590,11 @@ function update(deltaTime) {
     if (track.checkpoint && !hudState.checkpointReached && player.x >= track.checkpoint.x) {
         hudState.checkpointReached = true;
         hudState.score += 50;
+        savedCheckpoint = {
+            x: track.checkpoint.x,
+            y: track.checkpoint.y - 30,
+            score: hudState.score
+        };
     }
 
     // Shadow Hazard (Levels 2 and 3): retraces player's path after 3 seconds
@@ -550,12 +611,12 @@ function update(deltaTime) {
 
             if (player.invulnTime <= 0 && Math.hypot(player.x - shadowHazard.x, player.y - shadowHazard.y) < player.radius * 1.6) {
                 hudState.lives -= 1;
-                player.invulnTime = 1.2;
                 player.vx = -Math.sign(player.vx || 1) * 180;
                 if (hudState.lives <= 0) {
-                    startGame(currentLevel);
+                    respawnFromFailure();
                     return;
                 }
+                player.invulnTime = 1.2;
             }
         }
     }
@@ -605,18 +666,8 @@ function update(deltaTime) {
 
     if (absTilt >= 43 || player.stability <= 0) {
         hudState.lives -= 1;
-        player.tiltAngle = 0;
-        player.tiltVel = 0;
-        player.vx = 0;
-        player.stability = 100;
-        if (hudState.checkpointReached && track.checkpoint) {
-            player.x = track.checkpoint.x;
-            player.y = track.checkpoint.y - 30;
-        }
-        if (hudState.lives <= 0) {
-            startGame(currentLevel);
-            return;
-        }
+        respawnFromFailure();
+        if (!savedCheckpoint && hudState.lives <= 0) return;
     }
 
     hudState.balanceAngle = player.tiltAngle;
