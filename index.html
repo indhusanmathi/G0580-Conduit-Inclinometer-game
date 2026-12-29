@@ -9,6 +9,99 @@
 <body>
     <div class="game-container">
         <canvas id="gameCanvas" width="800" height="600"></canvas>
+
+        <!-- Main Menu Overlay -->
+        <div id="mainMenu" class="overlay active">
+            <div class="menu-header">
+                <span class="subtitle">PRECISION BALANCE &amp; FLOW</span>
+                <h1 class="game-title">CONDUIT INCLINOMETER</h1>
+            </div>
+            <div class="menu-buttons">
+                <button id="btnPlay" class="menu-btn primary">Play</button>
+                <button id="btnLevelSelect" class="menu-btn">Level Select</button>
+                <button id="btnHowToPlay" class="menu-btn">How to Play</button>
+                <button id="btnSettings" class="menu-btn">Settings</button>
+                <button id="btnExit" class="menu-btn danger">Exit</button>
+            </div>
+        </div>
+
+        <!-- How to Play Panel -->
+        <div id="howToPlayPanel" class="overlay panel">
+            <h2>How to Play</h2>
+            <div class="panel-content">
+                <p>Tilt and align the conduit segments to guide the energy flow safely to the target receiver.</p>
+                <ul>
+                    <li><strong>A / D</strong> or <strong>Left / Right Arrows</strong>: Adjust inclination angle</li>
+                    <li><strong>Space</strong>: Release / Pulse energy flow</li>
+                    <li><strong>R</strong>: Reset current level</li>
+                </ul>
+                <p>Maintain steady inclination to avoid overloading the conduit walls!</p>
+            </div>
+            <button class="menu-btn back-btn" data-target="mainMenu">Back to Menu</button>
+        </div>
+
+        <!-- Level Select Panel -->
+        <div id="levelSelectPanel" class="overlay panel">
+            <h2>Level Select</h2>
+            <div class="level-grid">
+                <button class="level-card" data-level="1">
+                    <span class="level-num">01</span>
+                    <span class="level-name">Calibration</span>
+                </button>
+                <button class="level-card" data-level="2">
+                    <span class="level-num">02</span>
+                    <span class="level-name">Twin Valves</span>
+                </button>
+                <button class="level-card" data-level="3">
+                    <span class="level-num">03</span>
+                    <span class="level-name">Steep Gradient</span>
+                </button>
+                <button class="level-card" data-level="4">
+                    <span class="level-num">04</span>
+                    <span class="level-name">Surge Control</span>
+                </button>
+            </div>
+            <button class="menu-btn back-btn" data-target="mainMenu">Back to Menu</button>
+        </div>
+
+        <!-- Settings Panel -->
+        <div id="settingsPanel" class="overlay panel">
+            <h2>Settings</h2>
+            <div class="panel-content settings-list">
+                <label class="setting-item">
+                    <span>Sound Effects</span>
+                    <input type="checkbox" id="toggleSfx" checked>
+                </label>
+                <label class="setting-item">
+                    <span>Background Music</span>
+                    <input type="checkbox" id="toggleMusic" checked>
+                </label>
+                <label class="setting-item">
+                    <span>Sensitivity</span>
+                    <select id="selectSensitivity">
+                        <option value="low">Low</option>
+                        <option value="normal" selected>Normal</option>
+                        <option value="high">High</option>
+                    </select>
+                </label>
+            </div>
+            <button class="menu-btn back-btn" data-target="mainMenu">Back to Menu</button>
+        </div>
+
+        <!-- Exit Panel -->
+        <div id="exitPanel" class="overlay panel">
+            <h2>Thanks for Playing</h2>
+            <div class="panel-content">
+                <p>Your session has ended. You may close this tab or return to the main menu.</p>
+            </div>
+            <button class="menu-btn back-btn" data-target="mainMenu">Return to Menu</button>
+        </div>
+
+        <!-- In-Game HUD -->
+        <div id="gameHud" class="hud">
+            <span id="hudLevelText">Level 1</span>
+            <button id="btnBackToMenu" class="hud-btn">Main Menu</button>
+        </div>
     </div>
     <script src="game.js"></script>
 </body>
