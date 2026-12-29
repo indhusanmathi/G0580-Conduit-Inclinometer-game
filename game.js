@@ -122,6 +122,10 @@ const LEVEL_TRACKS = {
         movingPlatforms: [
             { x: 1070, y: 450, width: 90, rangeX: 65, rangeY: 0, speed: 2.1, phase: 0, currentX: 1070, currentY: 450 }
         ],
+        relayPlatforms: [
+            { x: 900, y: 335, width: 76, rangeY: 110, speed: 1.6, phase: 0, currentY: 335 },
+            { x: 1520, y: 335, width: 76, rangeY: 110, speed: 1.6, phase: Math.PI, currentY: 335 }
+        ],
         voltageSurges: [
             { x: 840, y1: 170, y2: 270, cycle: 3.4, phase: 0.4, state: "safe" },
             { x: 1460, y1: 390, y2: 490, cycle: 3.4, phase: 1.8, state: "safe" }
@@ -552,6 +556,19 @@ function update(deltaTime) {
         }
     }
 
+    // Update moving relay platforms (Level 3 safe lane-switching)
+    if (track.relayPlatforms) {
+        for (const relay of track.relayPlatforms) {
+            relay.currentY = relay.y + Math.sin(player.pulseTime * relay.speed + relay.phase) * relay.rangeY;
+            // Safe lane-switch assist when player is within relay x-range
+            if (Math.abs(player.x - relay.x) < relay.width * 0.65 && Math.abs(player.y - relay.currentY) < 48) {
+                player.y += (relay.currentY - 24 - player.y) * Math.min(1, dt * 8);
+                player.vy = 0;
+                player.stability = Math.min(100, player.stability + 8 * dt);
+            }
+        }
+    }
+
     // Update voltage surges (safe -> warning -> active)
     if (track.voltageSurges) {
         for (const surge of track.voltageSurges) {
@@ -658,7 +675,16 @@ function update(deltaTime) {
 
     // 4. Tilt Detection & Stability Control
     const absTilt = Math.abs(player.tiltAngle);
-    if (absTilt > 25) {
+    if (currentLevel === 3) {
+        // Dual balancing targets: -22 deg (upper lane) and +22 deg (lower lane)
+        const nearUpper = Math.abs(player.tiltAngle - (-22)) <= 12;
+        const nearLower = Math.abs(player.tiltAngle - 22) <= 12;
+        if (nearUpper || nearLower) {
+            player.stability = Math.min(100, player.stability + 14 * dt);
+        } else {
+            player.stability = Math.max(0, player.stability - 10 * dt);
+        }
+    } else if (absTilt > 25) {
         player.stability = Math.max(0, player.stability - (absTilt - 25) * 1.4 * dt);
     } else {
         player.stability = Math.min(100, player.stability + 12 * dt);
@@ -749,6 +775,33 @@ function drawTrack() {
             ctx.lineTo(px + plat.width / 2, py);
             ctx.stroke();
             ctx.shadowBlur = 0;
+        }
+    }
+
+    // Moving relay platforms (Level 3 lane-switching)
+    if (track.relayPlatforms) {
+        for (const relay of track.relayPlatforms) {
+            const ry = relay.currentY ?? relay.y;
+            ctx.save();
+            ctx.strokeStyle = "rgba(52, 211, 153, 0.25)";
+            ctx.setLineDash([4, 4]);
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(relay.x, relay.y - relay.rangeY);
+            ctx.lineTo(relay.x, relay.y + relay.rangeY);
+            ctx.stroke();
+
+            ctx.setLineDash([]);
+            ctx.strokeStyle = "#34d399";
+            ctx.lineWidth = 8;
+            ctx.lineCap = "round";
+            ctx.shadowColor = "#34d399";
+            ctx.shadowBlur = 10;
+            ctx.beginPath();
+            ctx.moveTo(relay.x - relay.width / 2, ry);
+            ctx.lineTo(relay.x + relay.width / 2, ry);
+            ctx.stroke();
+            ctx.restore();
         }
     }
 
@@ -1022,6 +1075,15 @@ function render() {
         ctx.moveTo(-70, 0);
         ctx.lineTo(70, 0);
         ctx.stroke();
+
+        if (currentLevel === 3) {
+            // Dual balancing target markers (-22° and +22°)
+            ctx.fillStyle = "#34d399";
+            ctx.beginPath();
+            ctx.arc(-45, 0, 4, 0, Math.PI * 2);
+            ctx.arc(45, 0, 4, 0, Math.PI * 2);
+            ctx.fill();
+        }
         ctx.restore();
 
         drawShadow();
