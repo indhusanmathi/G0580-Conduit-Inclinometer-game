@@ -25,6 +25,63 @@ const balanceAngleText = document.getElementById("balanceAngleText");
 let gameState = "menu"; // "menu", "playing", "paused", "howToPlay", "levelSelect", "settings", "exit"
 let currentLevel = 1;
 let lastTime = 0;
+let cameraX = 0;
+
+// Level Tracks: straight, slope, narrow, gap, switchback, curve
+const LEVEL_TRACKS = {
+    1: {
+        length: 2200,
+        segments: [
+            { type: "straight", x1: 60, y1: 380, x2: 420, y2: 380 },
+            { type: "slope", x1: 420, y1: 380, x2: 720, y2: 310 },
+            { type: "narrow", x1: 720, y1: 310, x2: 960, y2: 310 },
+            { type: "gap", x1: 960, y1: 310, x2: 1060, y2: 310 },
+            { type: "curve", x1: 1060, y1: 310, cx: 1240, cy: 230, x2: 1420, y2: 350 },
+            { type: "switchback", points: [{ x: 1420, y: 350 }, { x: 1620, y: 350 }, { x: 1540, y: 430 }, { x: 1780, y: 430 }] },
+            { type: "straight", x1: 1780, y1: 430, x2: 2140, y2: 430 }
+        ]
+    },
+    2: {
+        length: 2500,
+        segments: [
+            { type: "straight", x1: 60, y1: 360, x2: 340, y2: 360 },
+            { type: "curve", x1: 340, y1: 360, cx: 520, cy: 460, x2: 700, y2: 320 },
+            { type: "narrow", x1: 700, y1: 320, x2: 940, y2: 320 },
+            { type: "gap", x1: 940, y1: 320, x2: 1060, y2: 320 },
+            { type: "slope", x1: 1060, y1: 320, x2: 1420, y2: 420 },
+            { type: "switchback", points: [{ x: 1420, y: 420 }, { x: 1660, y: 420 }, { x: 1560, y: 300 }, { x: 1860, y: 300 }] },
+            { type: "gap", x1: 1860, y1: 300, x2: 1970, y2: 300 },
+            { type: "straight", x1: 1970, y1: 300, x2: 2420, y2: 300 }
+        ]
+    },
+    3: {
+        length: 2700,
+        segments: [
+            { type: "straight", x1: 60, y1: 340, x2: 300, y2: 340 },
+            { type: "slope", x1: 300, y1: 340, x2: 660, y2: 230 },
+            { type: "narrow", x1: 660, y1: 230, x2: 920, y2: 230 },
+            { type: "curve", x1: 920, y1: 230, cx: 1120, cy: 380, x2: 1320, y2: 340 },
+            { type: "gap", x1: 1320, y1: 340, x2: 1450, y2: 340 },
+            { type: "switchback", points: [{ x: 1450, y: 340 }, { x: 1700, y: 340 }, { x: 1600, y: 440 }, { x: 1920, y: 440 }] },
+            { type: "slope", x1: 1920, y1: 440, x2: 2260, y2: 320 },
+            { type: "straight", x1: 2260, y1: 320, x2: 2620, y2: 320 }
+        ]
+    },
+    4: {
+        length: 3000,
+        segments: [
+            { type: "straight", x1: 60, y1: 380, x2: 320, y2: 380 },
+            { type: "curve", x1: 320, y1: 380, cx: 520, cy: 220, x2: 740, y2: 350 },
+            { type: "gap", x1: 740, y1: 350, x2: 870, y2: 350 },
+            { type: "narrow", x1: 870, y1: 350, x2: 1160, y2: 350 },
+            { type: "switchback", points: [{ x: 1160, y: 350 }, { x: 1420, y: 350 }, { x: 1320, y: 240 }, { x: 1640, y: 240 }] },
+            { type: "slope", x1: 1640, y1: 240, x2: 2040, y2: 410 },
+            { type: "gap", x1: 2040, y1: 410, x2: 2170, y2: 410 },
+            { type: "curve", x1: 2170, y1: 410, cx: 2390, cy: 310, x2: 2610, y2: 350 },
+            { type: "straight", x1: 2610, y1: 350, x2: 2920, y2: 350 }
+        ]
+    }
+};
 
 const hudState = {
     score: 0,
@@ -113,8 +170,8 @@ function startGame(level = 1) {
     hudState.checkpointReached = false;
     hudState.balanceAngle = 0;
 
-    player.x = canvas.width / 2;
-    player.y = canvas.height / 2 + 20;
+    player.x = 140;
+    player.y = 340;
     player.vx = 0;
     player.vy = 0;
     player.tiltAngle = 0;
@@ -123,6 +180,7 @@ function startGame(level = 1) {
     player.pulseCooldown = 0;
     player.bobAngle = 0;
     player.bobAngularVel = 0;
+    cameraX = 0;
 
     gameState = "playing";
     showOverlay(null);
@@ -333,14 +391,20 @@ function update(deltaTime) {
     player.x += player.vx * dt;
     player.y += player.vy * dt;
 
-    // Keep player within canvas bounds
+    // Keep player within world bounds
+    const track = LEVEL_TRACKS[currentLevel] || LEVEL_TRACKS[1];
     const marginX = player.radius + 16;
     const minY = 90 + player.radius;
     const maxY = canvas.height - 95 - player.bobLength;
     if (player.x < marginX) { player.x = marginX; player.vx *= -0.3; }
-    if (player.x > canvas.width - marginX) { player.x = canvas.width - marginX; player.vx *= -0.3; }
+    if (player.x > track.length - marginX) { player.x = track.length - marginX; player.vx *= -0.3; }
     if (player.y < minY) { player.y = minY; player.vy = 0; }
     if (player.y > maxY) { player.y = maxY; player.vy = 0; }
+
+    // Smooth camera follow
+    const targetCamX = Math.max(0, Math.min(track.length - canvas.width, player.x - canvas.width * 0.35));
+    cameraX += (targetCamX - cameraX) * Math.min(1, dt * 6);
+    hudState.progress = Math.min(100, (player.x / track.length) * 100);
 
     // 3. Plumb-bob pendulum physics driven by gravity & tilt
     const targetBobAngle = -tiltRad * 0.95;
@@ -372,6 +436,81 @@ function update(deltaTime) {
 
     hudState.balanceAngle = player.tiltAngle;
     updateHud();
+}
+
+function drawTrack() {
+    const track = LEVEL_TRACKS[currentLevel] || LEVEL_TRACKS[1];
+
+    ctx.save();
+    ctx.translate(-cameraX, 0);
+
+    for (const seg of track.segments) {
+        if (seg.type === "gap") {
+            // Draw gap hazard markers
+            ctx.save();
+            ctx.strokeStyle = "rgba(248, 113, 113, 0.5)";
+            ctx.setLineDash([6, 6]);
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(seg.x1, seg.y1);
+            ctx.lineTo(seg.x2, seg.y2);
+            ctx.stroke();
+            ctx.restore();
+            continue;
+        }
+
+        const isNarrow = seg.type === "narrow";
+        const outerWidth = isNarrow ? 12 : 20;
+        const innerWidth = isNarrow ? 4 : 8;
+        const innerColor = isNarrow ? "#fbbf24" : "#38bdf8";
+
+        const drawPath = () => {
+            ctx.beginPath();
+            if (seg.type === "curve") {
+                ctx.moveTo(seg.x1, seg.y1);
+                ctx.quadraticCurveTo(seg.cx, seg.cy, seg.x2, seg.y2);
+            } else if (seg.type === "switchback") {
+                ctx.moveTo(seg.points[0].x, seg.points[0].y);
+                for (let i = 1; i < seg.points.length; i++) {
+                    ctx.lineTo(seg.points[i].x, seg.points[i].y);
+                }
+            } else {
+                ctx.moveTo(seg.x1, seg.y1);
+                ctx.lineTo(seg.x2, seg.y2);
+            }
+        };
+
+        // Outer conduit casing
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.strokeStyle = "#334155";
+        ctx.lineWidth = outerWidth;
+        drawPath();
+        ctx.stroke();
+
+        // Inner glowing energy channel
+        ctx.strokeStyle = innerColor;
+        ctx.lineWidth = innerWidth;
+        ctx.shadowColor = innerColor;
+        ctx.shadowBlur = 8;
+        drawPath();
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+    }
+
+    // Goal receiver at end of track
+    const lastSeg = track.segments[track.segments.length - 1];
+    const gx = lastSeg.x2 || track.length - 80;
+    const gy = lastSeg.y2 || 350;
+    ctx.fillStyle = "rgba(16, 185, 129, 0.25)";
+    ctx.strokeStyle = "#34d399";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(gx, gy, 24, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.restore();
 }
 
 function drawPlayer() {
@@ -491,6 +630,11 @@ function render() {
     }
 
     if (gameState === "playing" || gameState === "paused") {
+        drawTrack();
+
+        ctx.save();
+        ctx.translate(-cameraX, 0);
+
         // Draw tilted inclinometer conduit rail beneath the player
         ctx.save();
         ctx.translate(player.x, player.y + player.radius + 4);
@@ -504,6 +648,7 @@ function render() {
         ctx.restore();
 
         drawPlayer();
+        ctx.restore();
     }
 }
 
