@@ -92,6 +92,10 @@ const LEVEL_TRACKS = {
             { x: 1880, y: 350, radius: 10, collected: false },
             { x: 2280, y: 250, radius: 10, collected: false }
         ],
+        voltageSurges: [
+            { x: 800, y1: 150, y2: 270, cycle: 3.6, phase: 0, state: "safe" },
+            { x: 1620, y1: 310, y2: 440, cycle: 3.6, phase: 1.5, state: "safe" }
+        ],
         checkpoint: { x: 1420, y: 340 }
     },
     3: {
@@ -151,6 +155,7 @@ const player = {
     pulseTime: 0,
     pulseWave: 0,
     pulseCooldown: 0,
+    invulnTime: 0,
     // Inclinometer & Plumb-bob physics
     tiltAngle: 0,       // -45 to +45 degrees
     tiltVel: 0,         // deg/s
@@ -218,6 +223,7 @@ function startGame(level = 1) {
     player.tiltVel = 0;
     player.stability = 100;
     player.pulseCooldown = 0;
+    player.invulnTime = 0;
     player.bobAngle = 0;
     player.bobAngularVel = 0;
     cameraX = 0;
@@ -406,6 +412,9 @@ function update(deltaTime) {
     if (player.pulseCooldown > 0) {
         player.pulseCooldown = Math.max(0, player.pulseCooldown - dt);
     }
+    if (player.invulnTime > 0) {
+        player.invulnTime = Math.max(0, player.invulnTime - dt);
+    }
 
     const sensMultiplier = settings.sensitivity === "high" ? 1.35 : settings.sensitivity === "low" ? 0.7 : 1.0;
 
@@ -473,6 +482,30 @@ function update(deltaTime) {
         for (const plat of track.movingPlatforms) {
             plat.currentX = plat.x + Math.sin(player.pulseTime * plat.speed + plat.phase) * plat.rangeX;
             plat.currentY = plat.y + Math.sin(player.pulseTime * plat.speed + plat.phase) * plat.rangeY;
+        }
+    }
+
+    // Update voltage surges (safe -> warning -> active)
+    if (track.voltageSurges) {
+        for (const surge of track.voltageSurges) {
+            const t = ((player.pulseTime + surge.phase) % surge.cycle) / surge.cycle;
+            if (t < 0.5) surge.state = "safe";
+            else if (t < 0.75) surge.state = "warning";
+            else surge.state = "active";
+
+            if (surge.state === "active" && player.invulnTime <= 0) {
+                if (Math.abs(player.x - surge.x) < player.radius + 10 &&
+                    player.y >= surge.y1 - player.radius &&
+                    player.y <= surge.y2 + player.radius) {
+                    hudState.lives -= 1;
+                    player.invulnTime = 1.2;
+                    player.vx = -Math.sign(player.vx || 1) * 180;
+                    if (hudState.lives <= 0) {
+                        startGame(currentLevel);
+                        return;
+                    }
+                }
+            }
         }
     }
 
@@ -630,6 +663,47 @@ function drawTrack() {
             ctx.lineTo(px + plat.width / 2, py);
             ctx.stroke();
             ctx.shadowBlur = 0;
+        }
+    }
+
+    // Voltage surges
+    if (track.voltageSurges) {
+        for (const surge of track.voltageSurges) {
+            // Emitter nodes
+            ctx.fillStyle = surge.state === "active" ? "#38bdf8" : surge.state === "warning" ? "#fbbf24" : "#475569";
+            ctx.beginPath();
+            ctx.arc(surge.x, surge.y1, 6, 0, Math.PI * 2);
+            ctx.arc(surge.x, surge.y2, 6, 0, Math.PI * 2);
+            ctx.fill();
+
+            if (surge.state === "warning") {
+                ctx.save();
+                ctx.strokeStyle = "rgba(251, 191, 36, 0.75)";
+                ctx.setLineDash([5, 5]);
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(surge.x, surge.y1);
+                ctx.lineTo(surge.x, surge.y2);
+                ctx.stroke();
+                ctx.restore();
+            } else if (surge.state === "active") {
+                ctx.save();
+                ctx.strokeStyle = "#e0f2fe";
+                ctx.shadowColor = "#38bdf8";
+                ctx.shadowBlur = 14;
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(surge.x, surge.y1);
+                const steps = 6;
+                for (let i = 1; i < steps; i++) {
+                    const sy = surge.y1 + ((surge.y2 - surge.y1) * i) / steps;
+                    const sx = surge.x + (Math.random() - 0.5) * 16;
+                    ctx.lineTo(sx, sy);
+                }
+                ctx.lineTo(surge.x, surge.y2);
+                ctx.stroke();
+                ctx.restore();
+            }
         }
     }
 
