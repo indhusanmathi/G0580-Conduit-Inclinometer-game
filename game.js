@@ -32,33 +32,36 @@ let cameraX = 0;
 // Level Tracks: straight, slope, narrow, gap, switchback, curve
 const LEVEL_TRACKS = {
     1: {
-        length: 2000,
+        length: 2100,
+        theme: "neon",
         segments: [
-            { type: "straight", x1: 60, y1: 380, x2: 460, y2: 380 },
-            { type: "slope", x1: 460, y1: 380, x2: 760, y2: 340 },
-            { type: "straight", x1: 760, y1: 340, x2: 1020, y2: 340 },
-            { type: "narrow", x1: 1020, y1: 340, x2: 1240, y2: 340 },
-            { type: "slope", x1: 1240, y1: 340, x2: 1540, y2: 380 },
-            { type: "curve", x1: 1540, y1: 380, cx: 1680, cy: 350, x2: 1820, y2: 380 },
-            { type: "straight", x1: 1820, y1: 380, x2: 1940, y2: 380 }
+            { type: "straight", x1: 60, y1: 380, x2: 420, y2: 380 },
+            { type: "curve", x1: 420, y1: 380, cx: 600, cy: 300, x2: 780, y2: 340 },
+            { type: "straight", x1: 780, y1: 340, x2: 1080, y2: 340 },
+            { type: "curve", x1: 1080, y1: 340, cx: 1260, cy: 390, x2: 1440, y2: 350 },
+            { type: "straight", x1: 1440, y1: 350, x2: 1740, y2: 350 },
+            { type: "curve", x1: 1740, y1: 350, cx: 1880, cy: 320, x2: 2020, y2: 360 }
+        ],
+        movingPlatforms: [
+            { x: 930, y: 340, width: 100, rangeX: 45, rangeY: 0, speed: 1.2, phase: 0, currentX: 930, currentY: 340 },
+            { x: 1590, y: 350, width: 100, rangeX: 0, rangeY: 30, speed: 1.2, phase: 0.8, currentX: 1590, currentY: 350 }
         ],
         obstacles: [
-            { x: 600, y: 315, radius: 14 },
-            { x: 1130, y: 295, radius: 14 },
-            { x: 1420, y: 325, radius: 14 }
+            { x: 600, y: 295, radius: 13 },
+            { x: 1260, y: 325, radius: 13 }
         ],
         collectibles: [
             { x: 300, y: 345, radius: 10, collected: false },
-            { x: 680, y: 300, radius: 10, collected: false },
-            { x: 920, y: 305, radius: 10, collected: false },
-            { x: 1340, y: 310, radius: 10, collected: false },
-            { x: 1680, y: 320, radius: 10, collected: false }
+            { x: 600, y: 255, radius: 10, collected: false },
+            { x: 930, y: 300, radius: 10, collected: false },
+            { x: 1260, y: 285, radius: 10, collected: false },
+            { x: 1590, y: 300, radius: 10, collected: false }
         ],
-        checkpoint: { x: 1020, y: 340 },
+        checkpoint: { x: 1080, y: 340 },
         hints: [
-            { x: 180, y: 280, text: "Use A / D or Arrows to Move & Tilt" },
-            { x: 560, y: 255, text: "Gentle Slope — Watch Your Balance" },
-            { x: 1080, y: 245, text: "Press SPACE to Stabilize" }
+            { x: 200, y: 270, text: "Neon Training Zone — Wide Safe Zones" },
+            { x: 600, y: 215, text: "Smooth Curves & Simple Obstacles" },
+            { x: 1080, y: 250, text: "Checkpoint Saved — Press SPACE to Stabilize" }
         ]
     },
     2: {
@@ -1178,8 +1181,10 @@ function render() {
     ctx.fillStyle = "#161925";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    // Subtle grid
-    ctx.strokeStyle = "rgba(56, 189, 248, 0.06)";
+    // Subtle grid (green-cyan neon theme for Level 1)
+    ctx.strokeStyle = currentLevel === 1 && (gameState === "playing" || gameState === "paused")
+        ? "rgba(16, 185, 129, 0.09)"
+        : "rgba(56, 189, 248, 0.06)";
     ctx.lineWidth = 1;
     const gridSize = 40;
     for (let x = 0; x <= canvas.width; x += gridSize) {
